@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -553,4 +553,70 @@ test('export: wrong arguments or an unreadable repository → a clear message, e
   assert.match(missing.stderr, /^Not a GitHub URL or a readable directory: .*no-such-directory\n$/);
   const browser = createBrowserBackend({ fetch: replay({}) });
   assert.match(await browser.run('export github.com/JetBrains/example site'), /^export runs only in the command line/);
+});
+
+/** The real page and app.js in jsdom, against the server, at the given hash. */
+async function openPage(url: string, hash = '') {
+  const { JSDOM } = await import('jsdom');
+  const html = await (await fetch(url)).text();
+  const app = await (await fetch(`${url}app.js`)).text();
+  const dom = new JSDOM(html.replace(/<script[^>]*><\/script>/g, ''), { url: `${url}${hash}`, runScripts: 'outside-only', pretendToBeVisual: true });
+  const window = dom.window as unknown as Window & typeof globalThis & { eval(code: string): unknown };
+  window.fetch = (input: RequestInfo | URL, init?: RequestInit) => fetch(new URL(String(input), url), init);
+  window.matchMedia = () => ({ matches: false }) as MediaQueryList;
+  window.eval(app);
+  const $ = (id: string) => window.document.getElementById(id) as HTMLElement;
+  const count = () => $('count').textContent;
+  const pills = () => [...$('active').querySelectorAll('.pill')].map((p) => (p as HTMLElement).dataset.removeOwner);
+  const until = async (what: () => boolean) => {
+    for (let i = 0; i < 200 && !what(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(what(), 'the page did not get there');
+  };
+  await until(() => count() !== '');
+  const tick = (team: string) => {
+    const box = $('owner-filters').querySelector(`[data-owner="${team}"]`) as HTMLInputElement;
+    box.checked = !box.checked;
+    box.dispatchEvent(new window.Event('change', { bubbles: true }));
+  };
+  return { window, count, pills, tick, until, close: () => window.close() };
+}
+
+test('the page: filters stay in the URL, one parameter per value, even with a comma in a team name', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'skill-atlas-comma-'));
+  t.after(async () => rmSync(dir, { recursive: true, force: true }));
+  const skill = (name: string, owner: string) => {
+    mkdirSync(join(dir, '.claude/skills', name), { recursive: true });
+    writeFileSync(join(dir, '.claude/skills', name, 'SKILL.md'), `---\nname: ${name}\ndescription: The ${name} skill.\n---\n# ${name}\n`);
+    writeFileSync(join(dir, '.claude/skills', name, 'OWNERSHIP'), `owner '${owner}'\n`);
+  };
+  skill('demo', 'Tools, Infra');
+  skill('notes', 'Release Team');
+  skill('other', 'Tools');
+  const server = await startServer({ input: dir, open: openDirectory, port: 0 });
+  t.after(() => server.close());
+
+  const page = await openPage(server.url);
+  t.after(() => page.close());
+  assert.equal(page.count(), '3 skills');
+  page.tick('Tools, Infra');
+  assert.equal(page.window.location.hash, '#/?owner=Tools%2C+Infra');
+  assert.equal(page.count(), '1 of 3 skills');
+  page.tick('Release Team');
+  const both = page.window.location.hash;
+  assert.equal(both, '#/?owner=Tools%2C+Infra&owner=Release+Team');
+  assert.equal(page.count(), '2 of 3 skills');
+
+  // A shared link or a reload: the same skills, the same filters.
+  const shared = await openPage(server.url, both);
+  t.after(() => shared.close());
+  assert.equal(shared.count(), '2 of 3 skills');
+  assert.deepEqual(shared.pills(), ['Tools, Infra', 'Release Team']);
+
+  // Back.
+  page.window.location.hash = '#/?owner=Tools';
+  await page.until(() => page.count() === '1 of 3 skills' && page.pills().length === 1);
+  page.window.history.back();
+  await page.until(() => page.window.location.hash === both);
+  await page.until(() => page.count() === '2 of 3 skills');
+  assert.deepEqual(page.pills(), ['Tools, Infra', 'Release Team']);
 });

@@ -81,7 +81,8 @@ headings, links, linkedFrom, text, words.
 - **Sort**: best match, name, longest, quickest read, most files; cards or a compact list
 - **Reader**: the rendered SKILL.md, a table of contents, owners and topics (click to filter),
   related skills, copies and files; open on GitHub, copy link or path, share; previous / next
-- The whole state is in the URL: shareable, Back works
+- The whole state is in the URL: shareable, Back works; each filter value is its own parameter
+  (`owner=a&owner=b`), so a team name with a comma stays one filter
 - **Repository field**: another GitHub repository, see [Repository field](#repository-field)
 - A repository with *no skills* says so ("No skills in this repository"), not "Try fewer words"
 - Keyboard: `/` or ⌘K search, ↑↓ or j k move, Enter opens, Esc closes, c copies the link,

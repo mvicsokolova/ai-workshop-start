@@ -80,7 +80,8 @@ function useCatalog(next) {
 
 function readHash() {
   const params = new URLSearchParams(location.hash.replace(/^#\/?/, ''));
-  const list = (key) => (params.get(key) ?? '').split(',').filter(Boolean);
+  // Each value is its own parameter, `owner=a&owner=b`: a team name may contain a comma.
+  const list = (key) => params.getAll(key).filter(Boolean);
   state = {
     repo: params.get('repo') ?? '',
     q: params.get('q') ?? '',
@@ -99,7 +100,7 @@ function writeHash({ push = false } = {}) {
   const params = new URLSearchParams();
   if (state.repo) params.set('repo', state.repo);
   if (state.q) params.set('q', state.q);
-  for (const key of ['topic', 'owner', 'repository', 'has']) if (state[key].length) params.set(key, state[key].join(','));
+  for (const key of ['topic', 'owner', 'repository', 'has']) for (const value of state[key]) params.append(key, value);
   if (state.sort !== 'relevance') params.set('sort', state.sort);
   if (state.view !== 'grid') params.set('view', state.view);
   if (state.skill) params.set('skill', state.skill);
