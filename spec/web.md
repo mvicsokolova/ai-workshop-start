@@ -21,7 +21,9 @@
   organization); warnings go to *stderr*
 - The same page: the catalog from `catalog.json`, *no rescan*, *the repository field is hidden*;
   relative paths, so it works below a path; the Content-Security-Policy is in the page
-- Wrong arguments, an unreadable repository → a clear message, exit code 1; only in the Node CLI
+- Wrong arguments, an unreadable repository, an out directory that cannot be created or written
+  (read-only, a file in the way, a full disk) → `Cannot write to <dir>: <reason>`, exit code 1;
+  only in the Node CLI
 
 ## Hosting
 `.github/workflows/pages.yml` exports JetBrains/intellij-community on every push to main, *daily*,
