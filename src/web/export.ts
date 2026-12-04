@@ -14,11 +14,6 @@ const CSP = "default-src 'self'; img-src 'self' https: data:; style-src 'self'; 
 export async function exportSite(source: Target, directory: string): Promise<{ catalog: Catalog; files: string[] }> {
   const catalog = await buildCatalog(source);
   const out = resolve(directory);
-  try {
-    await mkdir(out, { recursive: true });
-  } catch (error) {
-    throw new AtlasError(`Cannot write to ${directory}: ${(error as Error).message}`);
-  }
   const page = (await readFile(new URL('index.html', PUBLIC), 'utf8')).replace(
     '<meta charset="utf-8">',
     `<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="${CSP}">\n  <meta name="skill-atlas-catalog" content="catalog.json">`,
@@ -31,6 +26,11 @@ export async function exportSite(source: Target, directory: string): Promise<{ c
     // GitHub Pages: serve the files as they are, without Jekyll.
     ['.nojekyll', ''],
   ];
-  for (const [name, content] of files) await writeFile(join(out, name), content);
+  try {
+    await mkdir(out, { recursive: true });
+    for (const [name, content] of files) await writeFile(join(out, name), content);
+  } catch (error) {
+    throw new AtlasError(`Cannot write to ${directory}: ${(error as Error).message}`);
+  }
   return { catalog, files: files.map(([name]) => name) };
 }

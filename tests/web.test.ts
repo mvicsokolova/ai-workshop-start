@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -538,6 +538,34 @@ test('export: the website as static files, with the catalog and the policy in th
   const catalog = JSON.parse(readFileSync(join(site, 'catalog.json'), 'utf8')) as Catalog;
   assert.deepEqual(catalog.skills.map((s) => s.name), ['code-review', 'code-style', 'commits', 'pdf', 'release-checklist', 'triage']);
   assert.deepEqual(catalog.owners.map((o) => o.name), ['Issue Wranglers', 'Release Team']);
+});
+
+test('export: an out directory that cannot be created or written → Cannot write to <dir>, exit code 1', async (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'skill-atlas-unwritable-'));
+  t.after(() => {
+    chmodSync(join(tmp, 'ro'), 0o755);
+    rmSync(tmp, { recursive: true, force: true });
+  });
+  const exportTo = (dir: string) => spawnSync(process.execPath, [CLI, 'export', FIXTURE, dir], { encoding: 'utf8' });
+  // A read-only directory: mkdir succeeds, writing index.html does not.
+  const ro = join(tmp, 'ro');
+  mkdirSync(ro);
+  chmodSync(ro, 0o555);
+  const readOnly = exportTo(ro);
+  assert.equal(readOnly.status, 1);
+  assert.equal(readOnly.stderr, `Cannot write to ${ro}: EACCES: permission denied, open '${join(ro, 'index.html')}'\n`);
+  // index.html is a directory.
+  const taken = join(tmp, 'taken');
+  mkdirSync(join(taken, 'index.html'), { recursive: true });
+  const isDir = exportTo(taken);
+  assert.equal(isDir.status, 1);
+  assert.equal(isDir.stderr, `Cannot write to ${taken}: EISDIR: illegal operation on a directory, open '${join(taken, 'index.html')}'\n`);
+  // A file in the way of the directory.
+  writeFileSync(join(tmp, 'afile'), '');
+  const sub = join(tmp, 'afile', 'sub');
+  const notDir = exportTo(sub);
+  assert.equal(notDir.status, 1);
+  assert.equal(notDir.stderr, `Cannot write to ${sub}: ENOTDIR: not a directory, mkdir '${sub}'\n`);
 });
 
 test('export: wrong arguments or an unreadable repository → a clear message, exit code 1', async () => {
