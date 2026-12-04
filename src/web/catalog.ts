@@ -260,8 +260,9 @@ export function renderMarkdown(body: string, base: LinkBase): { html: string; he
       },
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens);
-        const text = inner.replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/gi, ' ').trim();
-        const slug = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
+        const plain = inner.replace(/<[^>]+>/g, '');
+        const text = decodeEntities(plain).trim();
+        const slug = plain.replace(/&[a-z#0-9]+;/gi, ' ').trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
         const seen = used.get(slug) ?? 0;
         used.set(slug, seen + 1);
         const id = `h-${seen ? `${slug}-${seen}` : slug}`;
@@ -302,6 +303,17 @@ function plainText(markdown: string): string {
     .replace(/[`*_>#|~]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+/** Decodes the entities marked writes, in one pass, so `&amp;lt;` stays `&lt;`. */
+function decodeEntities(html: string): string {
+  return html.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
+    if (name[0] !== '#') return NAMED_ENTITIES[name.toLowerCase()] ?? entity;
+    const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
 }
 
 export function escapeHtml(text: string): string {

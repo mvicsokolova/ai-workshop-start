@@ -154,6 +154,22 @@ test('serve: headings get unique ids for the table of contents', () => {
   ]);
 });
 
+test('serve: the table of contents shows apostrophes, &, <, > and quotes in headings as written', () => {
+  const { html, headings } = renderMarkdown("## Don't do this\n## Q&A\n## C++ <T> generics\n# Don't use \"it\"\n## &amp;lt; stays", {
+    page: 'https://example.com/',
+    raw: 'https://example.com/',
+    directory: '',
+  });
+  assert.deepEqual(headings, [
+    { depth: 2, text: "Don't do this", id: 'h-don-t-do-this' },
+    { depth: 2, text: 'Q&A', id: 'h-q-a' },
+    { depth: 2, text: 'C++ <T> generics', id: 'h-c-t-generics' },
+    { depth: 1, text: 'Don\'t use "it"', id: 'h-don-t-use-it' },
+    { depth: 2, text: '&lt; stays', id: 'h-lt-stays' },
+  ]);
+  assert.doesNotMatch(html, /<T>/);
+});
+
 test('OWNERSHIP: owner lines with single, double or no quotes; anything else is ignored', () => {
   assert.deepEqual(parseOwners("owner 'IJPL Editor'\n# a comment\nowner \"Monorepo\"\n  owner Rust Team  \nowner 'IJPL Editor'\nreviewer 'x'\n"), [
     'IJPL Editor',
