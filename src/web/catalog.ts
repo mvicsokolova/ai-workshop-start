@@ -250,7 +250,7 @@ function decodeSafely(segment: string): string {
 export function renderMarkdown(body: string, base: LinkBase): { html: string; headings: Heading[]; links: string[] } {
   const headings: Heading[] = [];
   const links = new Set<string>();
-  const used = new Map<string, number>();
+  const used = new Set<string>();
   const marked = new Marked({
     gfm: true,
     renderer: {
@@ -262,9 +262,11 @@ export function renderMarkdown(body: string, base: LinkBase): { html: string; he
         const inner = this.parser.parseInline(tokens);
         const text = inner.replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/gi, ' ').trim();
         const slug = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
-        const seen = used.get(slug) ?? 0;
-        used.set(slug, seen + 1);
-        const id = `h-${seen ? `${slug}-${seen}` : slug}`;
+        // Like GitHub's slugger: on a clash, try -1, -2, … until the id is not used by any heading.
+        let id = slug;
+        for (let n = 1; used.has(id); n++) id = `${slug}-${n}`;
+        used.add(id);
+        id = `h-${id}`;
         headings.push({ depth, text, id });
         return `<h${depth} id="${id}">${inner}</h${depth}>\n`;
       },

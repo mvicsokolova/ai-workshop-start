@@ -154,6 +154,13 @@ test('serve: headings get unique ids for the table of contents', () => {
   ]);
 });
 
+test('serve: heading ids stay unique when a suffixed id is also a heading', () => {
+  const base = { page: 'https://example.com/', raw: 'https://example.com/', directory: '' };
+  const ids = (body: string) => renderMarkdown(body, base).headings.map((h) => h.id);
+  assert.deepEqual(ids('## Example\n\n## Example\n\n## Example 1\n'), ['h-example', 'h-example-1', 'h-example-1-1']);
+  assert.deepEqual(ids('## Example 1\n\n## Example\n\n## Example\n'), ['h-example-1', 'h-example', 'h-example-2']);
+});
+
 test('OWNERSHIP: owner lines with single, double or no quotes; anything else is ignored', () => {
   assert.deepEqual(parseOwners("owner 'IJPL Editor'\n# a comment\nowner \"Monorepo\"\n  owner Rust Team  \nowner 'IJPL Editor'\nreviewer 'x'\n"), [
     'IJPL Editor',
