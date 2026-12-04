@@ -717,11 +717,38 @@ async function copy(text, label) {
   toast(`${label} copied`);
 }
 
-function setTheme(theme) {
+const THEME_KEY = 'skill-atlas-theme';
+const LIGHT_QUERY = '(prefers-color-scheme: light)';
+/** The visitor's own choice (t or the theme button); null while the page follows the system. */
+let chosenTheme = null;
+
+function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
+}
+
+/** Only an explicit choice is remembered; the system's theme never is. */
+function chooseTheme(theme) {
+  chosenTheme = theme;
+  applyTheme(theme);
   try {
-    localStorage.setItem('skill-atlas-theme', theme);
+    localStorage.setItem(THEME_KEY, theme);
   } catch {}
+}
+
+function savedTheme() {
+  try {
+    return localStorage.getItem(THEME_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function systemTheme() {
+  try {
+    return matchMedia(LIGHT_QUERY).matches ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
 }
 
 function toggle(list, value) {
@@ -897,7 +924,7 @@ els.rescan.addEventListener('click', async () => {
   followRepo();
 });
 
-els.theme.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+els.theme.addEventListener('click', () => chooseTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 els.help.addEventListener('click', () => els.shortcuts.showModal());
 
 document.addEventListener('keydown', (event) => {
@@ -958,13 +985,14 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
-// The theme the visitor chose last, else the system's.
+// The theme the visitor chose last, else the system's, followed live until they choose one.
+chosenTheme = savedTheme();
+applyTheme(chosenTheme ?? systemTheme());
 try {
-  const saved = localStorage.getItem('skill-atlas-theme');
-  setTheme(saved ?? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'));
-} catch {
-  setTheme('dark');
-}
+  matchMedia(LIGHT_QUERY).addEventListener('change', () => {
+    if (!(chosenTheme ?? savedTheme())) applyTheme(systemTheme());
+  });
+} catch {}
 
 els.rescan.hidden = STATIC;
 // The static export has no server to scan with.

@@ -87,6 +87,8 @@ headings, links, linkedFrom, text, words.
 - Keyboard: `/` or ⌘K search, ↑↓ or j k move, Enter opens, Esc closes, c copies the link,
   g opens GitHub, t switches light/dark, ? shows them all
 - Light and dark, the system's by default; works on a phone
+  - Until the visitor picks one (t or the theme button), the page follows the system's setting, also
+    when it changes while the page is open; only a pick is remembered, the system's theme never is
 - Loads only its own scripts and styles (Content-Security-Policy)
 
 ## Look
