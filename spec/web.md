@@ -67,7 +67,9 @@ headings, links, linkedFrom, text, words.
   directory, or from the root with `/`; they never climb above the root
 - A link to another skill's SKILL.md, copy or directory *in the same repository* → *opens that
   skill in the page*; it is in `links`, and the other skill's `linkedFrom`, by key
-- Headings get unique ids, for the table of contents
+- Headings get unique ids (`h-<slug>`), for the table of contents
+- A link to a section of the same SKILL.md (`#steps`) → *that heading* (`#h-steps`): the reader
+  stays open with the same search and filters, and scrolls to it
 
 ## Page
 - **Search** as you type: name, description, owners, topics and the whole body; every word must

@@ -247,6 +247,11 @@ function decodeSafely(segment: string): string {
   }
 }
 
+/** A heading's id without the `h-`; an in-page link `#<fragment>` goes to `#h-<slug of fragment>`. */
+function slugify(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
+}
+
 export function renderMarkdown(body: string, base: LinkBase): { html: string; headings: Heading[]; links: string[] } {
   const headings: Heading[] = [];
   const links = new Set<string>();
@@ -261,7 +266,7 @@ export function renderMarkdown(body: string, base: LinkBase): { html: string; he
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens);
         const text = inner.replace(/<[^>]+>/g, '').replace(/&[a-z#0-9]+;/gi, ' ').trim();
-        const slug = text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'section';
+        const slug = slugify(text);
         const seen = used.get(slug) ?? 0;
         used.set(slug, seen + 1);
         const id = `h-${seen ? `${slug}-${seen}` : slug}`;
@@ -278,7 +283,9 @@ export function renderMarkdown(body: string, base: LinkBase): { html: string; he
             title ? ` title="${escapeHtml(title)}"` : ''
           }>${inner}</a>`;
         }
-        const url = resolveLink(href, base);
+        // A section of this SKILL.md: the page's hash is its state, so the link goes to the heading's id.
+        const section = href.startsWith('#') && !href.startsWith('#/');
+        const url = section ? `#h-${slugify(decodeSafely(href.slice(1)))}` : resolveLink(href, base);
         if (!url) return inner;
         const external = !url.startsWith('#');
         return `<a href="${escapeHtml(url)}"${title ? ` title="${escapeHtml(title)}"` : ''}${

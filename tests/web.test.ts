@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -134,7 +134,7 @@ test('serve: on GitHub, links pin the scanned commit; relative links stay in the
     `https://github.com/JetBrains/example/blob/${EXAMPLE_COMMIT}/README.md`,
     'https://example.com/x',
     'mailto:team@example.com',
-    '#usage',
+    '#h-usage',
     `https://raw.githubusercontent.com/JetBrains/example/${EXAMPLE_COMMIT}/.claude/skills/commits/img/flow.svg`,
   ]);
   assert.match(html, /<p>tracker<\/p>/);
@@ -152,6 +152,24 @@ test('serve: headings get unique ids for the table of contents', () => {
     { depth: 2, text: 'Steps', id: 'h-steps-1' },
     { depth: 3, text: 'code and more', id: 'h-code-and-more' },
   ]);
+});
+
+test('serve: a link to a section of the same SKILL.md goes to its heading, the page state stays', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'skill-atlas-anchor-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, '.claude/skills/demo'), { recursive: true });
+  writeFileSync(
+    join(dir, '.claude/skills/demo/SKILL.md'),
+    '---\nname: demo\ndescription: A demo skill.\n---\nJump to [the steps](#steps), [Use It](#Use%20It) or [the app](#/?q=x).\n\n## Steps\nDo it.\n\n## Use it\n',
+  );
+  const server = await startServer({ input: dir, open: openDirectory, port: 0 });
+  t.after(() => server.close());
+  const catalog = (await (await fetch(`${server.url}api/catalog`)).json()) as Catalog;
+  const demo = catalog.skills[0];
+  assert.deepEqual(demo.headings.map((h) => h.id), ['h-steps', 'h-use-it']);
+  const anchors = [...demo.html.matchAll(/<a ([^>]*)>/g)].map((m) => m[1]);
+  // Same-page, no target: the reader's `a[href^="#h-"]` handler scrolls to it.
+  assert.deepEqual(anchors, ['href="#h-steps"', 'href="#h-use-it"', 'href="#/?q=x"']);
 });
 
 test('OWNERSHIP: owner lines with single, double or no quotes; anything else is ignored', () => {
