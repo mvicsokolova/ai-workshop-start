@@ -47,6 +47,10 @@ https://mvicsokolova.github.io/ai-workshop-start/
   `Origin` (not from a browser) is allowed. `POST /api/scan` without `Content-Type: application/json`
   → *415* `{ error }`, so another site cannot send it without a CORS preflight, which the server never
   approves. In both cases nothing is scanned and the catalog stays
+- *Only its own host*: every request (the page, its code, the catalog, a scan) whose `Host` is not the
+  server's own (`127.0.0.1:<port>` or `localhost:<port>`, the same names as its origins; any case)
+  → *403* `{ error }`, so a page that rebinds its own name to 127.0.0.1 (DNS rebinding) cannot read
+  the catalog; nothing is scanned. A request without `Host` → *400*
 - *One scan at a time*: a scan or rescan while one runs → *409* `{ error }`; the running one still
   finishes and becomes the current catalog. No queue
 - Nothing is cached: only the current catalog is kept, in memory
