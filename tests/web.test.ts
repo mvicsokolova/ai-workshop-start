@@ -450,6 +450,45 @@ test('the page: a repository field of its own, separate from the skill search, h
   assert.match(page, /<form class="repo-form" id="repo-form"[^>]*\shidden>/);
 });
 
+test('serve: only its own Host is answered; a DNS-rebinding page gets 403, the page still works', async (t) => {
+  const { server, opened, current } = await serveScanning(t);
+  const before = await current();
+  const { port } = new URL(server.url);
+  const send = (method: string, path: string, host: string | undefined, headers: Record<string, string> = {}) =>
+    new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const request = httpRequest(`${server.url}${path}`, { method, setHost: host !== undefined, headers: host === undefined ? headers : { ...headers, Host: host } }, (response) => {
+        let text = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk) => (text += chunk));
+        response.on('end', () => resolve({ status: response.statusCode ?? 0, text }));
+      });
+      request.on('error', reject);
+      request.end(method === 'POST' && path === 'api/scan' ? JSON.stringify({ url: 'JetBrains/empty' }) : undefined);
+    });
+  for (const host of [`attacker.example:${port}`, 'attacker.example', `127.0.0.1:${Number(port) + 1}`, `localhost.attacker.example:${port}`]) {
+    const error = { error: `Only this server's own host may be used; not ${host}` };
+    for (const path of ['', 'app.js', 'style.css', 'api/catalog', 'missing']) {
+      const answer = await send('GET', path, host);
+      assert.deepEqual({ status: answer.status, body: JSON.parse(answer.text) }, { status: 403, body: error }, `${host} ${path}`);
+    }
+    const scan = await send('POST', 'api/scan', host, { 'Content-Type': 'application/json', Origin: `http://${host}` });
+    assert.deepEqual({ status: scan.status, body: JSON.parse(scan.text) }, { status: 403, body: error });
+    assert.equal((await send('POST', 'api/rescan', host)).status, 403);
+  }
+  assert.equal((await send('GET', 'api/catalog', undefined)).status, 400);
+  assert.deepEqual(opened, [FIXTURE]);
+  assert.deepEqual(await current(), before);
+
+  // Its own host, by either name and in any case, still gets the page and the catalog.
+  for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `LocalHost:${port}`]) {
+    assert.equal((await send('GET', '', host)).status, 200, host);
+    const catalog = await send('GET', 'api/catalog', host);
+    assert.equal(catalog.status, 200, host);
+    assert.deepEqual(JSON.parse(catalog.text), before);
+  }
+  assert.equal((await fetch(server.url)).status, 200);
+});
+
 test('serve: the server listens on 127.0.0.1 only', async (t) => {
   const { server } = await serveFixture(t);
   assert.match(server.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);

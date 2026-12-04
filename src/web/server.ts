@@ -37,6 +37,8 @@ export async function startServer(options: ServeOptions): Promise<RunningServer>
   let scanning = false;
   /** The origins of this server's own page, known once it listens; any other Origin may not POST. */
   const ownOrigins = new Set<string>();
+  /** The Host headers of those origins (`127.0.0.1:<port>`, `localhost:<port>`); any other is refused, against DNS rebinding. */
+  const ownHosts = new Set<string>();
 
   /** Scans the input; on success its catalog and the input become the current ones. */
   async function scan(input: string): Promise<Catalog> {
@@ -62,6 +64,11 @@ export async function startServer(options: ServeOptions): Promise<RunningServer>
   }
 
   async function handle(request: IncomingMessage, response: ServerResponse) {
+    // A page whose own name resolves to 127.0.0.1 (DNS rebinding) sends its name as Host: refuse it.
+    const hostHeader = request.headers.host?.toLowerCase();
+    if (hostHeader === undefined || !ownHosts.has(hostHeader)) {
+      return json(response, 403, { error: `Only this server's own host may be used; not ${hostHeader ?? 'none'}` });
+    }
     const { pathname } = new URL(request.url ?? '/', 'http://localhost');
     if (pathname === '/api/catalog' && request.method === 'GET') return json(response, 200, catalog);
     if ((pathname === '/api/rescan' || pathname === '/api/scan') && request.method === 'POST') {
@@ -106,6 +113,7 @@ export async function startServer(options: ServeOptions): Promise<RunningServer>
   const { port } = server.address() as AddressInfo;
   const url = `http://${host === '0.0.0.0' ? 'localhost' : host}:${port}/`;
   ownOrigins.add(new URL(url).origin).add(`http://localhost:${port}`).add(`http://127.0.0.1:${port}`);
+  for (const origin of ownOrigins) ownHosts.add(new URL(origin).host);
   return {
     url,
     catalog: () => catalog,
