@@ -3,7 +3,7 @@
 // where skills live are yours to add.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -86,6 +86,44 @@ test('unreachable repository → a clear message, exit code 1', async () => {
   const offline = await atlas(['scan', 'https://github.com/JetBrains/not-answered']);
   assert.equal(offline.code, 1);
   assert.match(offline.stderr, /^Cannot reach GitHub: not recorded: https:\/\/api\.github\.com\/repos\/JetBrains\/not-answered$/);
+});
+
+// chmod does not keep root out.
+const asRoot = process.getuid?.() === 0;
+
+test('local directory: an unreadable subdirectory → a warning, the scan goes on', { skip: asRoot && 'runs as root' }, (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'skill-atlas-'));
+  const repo = join(tmp, 'repo');
+  mkdirSync(join(repo, '.claude/skills/hello'), { recursive: true });
+  mkdirSync(join(repo, 'secret'));
+  writeFileSync(join(repo, '.claude/skills/hello/SKILL.md'), '---\nname: hello\ndescription: Says hi.\n---\nHi\n');
+  chmodSync(join(repo, 'secret'), 0o000);
+  t.after(() => {
+    chmodSync(join(repo, 'secret'), 0o755);
+    rmSync(tmp, { recursive: true, force: true });
+  });
+  const scanned = spawnSync(process.execPath, [CLI, 'scan', repo], { encoding: 'utf8' });
+  assert.equal(scanned.status, 0, scanned.stderr);
+  assert.equal(scanned.stdout, `repo · 1 skill\nhello — Says hi.\n  ${pathToFileURL(repo).href}/.claude/skills/hello/SKILL.md\n`);
+  assert.equal(
+    scanned.stderr,
+    `warning: secret: cannot read the directory; skipped (EACCES: permission denied, scandir '${join(repo, 'secret')}')\n`,
+  );
+});
+
+test('local directory: an unreadable root → a clear message, exit code 1', { skip: asRoot && 'runs as root' }, (t) => {
+  const tmp = mkdtempSync(join(tmpdir(), 'skill-atlas-'));
+  const repo = join(tmp, 'repo');
+  mkdirSync(repo);
+  chmodSync(repo, 0o000);
+  t.after(() => {
+    chmodSync(repo, 0o755);
+    rmSync(tmp, { recursive: true, force: true });
+  });
+  const scanned = spawnSync(process.execPath, [CLI, 'scan', repo], { encoding: 'utf8' });
+  assert.equal(scanned.status, 1);
+  assert.equal(scanned.stdout, '');
+  assert.equal(scanned.stderr, `Not a GitHub URL or a readable directory: ${repo}\n`);
 });
 
 test('rate limit → a message that asks for GITHUB_TOKEN', async () => {

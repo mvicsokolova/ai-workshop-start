@@ -20,6 +20,9 @@ Skill: id = `owner/repo:path`, name, description, commit, body, files
 - The link pins the *scanned commit*
 - Malformed front matter → a *warning*, the scan goes on
 - Unreachable repository → a clear message, exit code 1
+- A local directory: only its root has to be readable. Unreadable root →
+  `Not a GitHub URL or a readable directory: <input>`, exit code 1. Unreadable subdirectory →
+  a *warning* `<path>: cannot read the directory; skipped (<reason>)`, the scan goes on
 
 ## Organization
 - Its repositories through the GitHub API, *all pages*; public ones, and the private ones
