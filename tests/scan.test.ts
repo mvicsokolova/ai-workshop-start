@@ -144,3 +144,49 @@ test('skills/<name>/SKILL.md at the repository root is a skill, as in anthropics
     ].join('\n'),
   );
 });
+
+test('with a token, a fork is scanned through the tree: code search does not index most forks', async () => {
+  const commit = '7777777777777777777777777777777777777777';
+  const scanned = await atlasWith(
+    {
+      'https://api.github.com/repos/someone/skills': {
+        status: 200,
+        body: { full_name: 'someone/skills', default_branch: 'main', fork: true },
+      },
+      // No search answer: asking code search would fail the scan.
+      ...repositoryRecording('someone/skills', commit, {
+        'skills/pdf/SKILL.md': '---\nname: pdf\ndescription: Work with PDF files. Use it.\n---\n# pdf\n',
+      }),
+    },
+    ['scan', 'https://github.com/someone/skills'],
+    'test',
+  );
+  assert.equal(scanned.code, 0, scanned.stderr);
+  assert.equal(
+    scanned.stdout,
+    ['someone/skills · 1 skill', 'pdf — Work with PDF files.', `  https://github.com/someone/skills/blob/${commit}/skills/pdf/SKILL.md`].join('\n'),
+  );
+});
+
+test('with a token, a code search that finds no SKILL.md is checked through the tree', async () => {
+  const commit = '8888888888888888888888888888888888888888';
+  const scanned = await atlasWith(
+    {
+      'https://api.github.com/repos/someone/fresh': { status: 200, body: { full_name: 'someone/fresh', default_branch: 'main' } },
+      'https://api.github.com/search/code?q=filename:SKILL.md+repo:someone/fresh&per_page=100&page=1': {
+        status: 200,
+        body: { total_count: 0, items: [] },
+      },
+      ...repositoryRecording('someone/fresh', commit, {
+        '.claude/skills/release/SKILL.md': '---\nname: release\ndescription: Release it. Always.\n---\n# release\n',
+      }),
+    },
+    ['scan', 'https://github.com/someone/fresh'],
+    'test',
+  );
+  assert.equal(scanned.code, 0, scanned.stderr);
+  assert.equal(
+    scanned.stdout,
+    ['someone/fresh · 1 skill', 'release — Release it.', `  https://github.com/someone/fresh/blob/${commit}/.claude/skills/release/SKILL.md`].join('\n'),
+  );
+});
