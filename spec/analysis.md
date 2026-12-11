@@ -16,6 +16,9 @@ Skill: id = `owner/repo:path`, name, description, commit, body, files
 
 ## Details
 - **GitHub API**, no clone; *under 5 s* for intellij-community
+- With `GITHUB_TOKEN`: the SKILL.md files through code search; a *fork*, or a search that finds
+  *none*, → the tree (code search leaves out most forks and repositories not indexed yet). The token
+  never changes *what* is found
 - The name: front matter, else the directory
 - The link pins the *scanned commit*
 - Malformed front matter → a *warning*, the scan goes on
