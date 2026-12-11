@@ -39,6 +39,8 @@ let visible = [];
 let selected = 0;
 let state = { repo: '', q: '', topic: [], owner: [], repository: [], has: [], sort: 'relevance', view: 'grid', skill: '' };
 let lastRenderedSkill = '';
+/** The skill object in the reader: a new catalog brings new objects, so the reader shows the new one. */
+let renderedSkill;
 
 // ---------- Loading ----------
 
@@ -502,13 +504,15 @@ function renderDetail(pattern) {
       els.detail.classList.remove('open');
       els.scrim.classList.remove('open');
       setTimeout(() => {
-        if (!state.skill) (els.detail.hidden = true), (els.scrim.hidden = true);
+        // Still closed: no skill, or one the catalog no longer has (after a rescan).
+        if (!skills.some((s) => s.key === state.skill)) (els.detail.hidden = true), (els.scrim.hidden = true);
       }, 220);
       document.body.classList.remove('locked');
       const card = els.grid.querySelector(`[data-name="${CSS.escape(lastRenderedSkill)}"]`);
       card?.focus({ preventScroll: false });
     }
     lastRenderedSkill = '';
+    renderedSkill = undefined;
     return;
   }
   const index = visible.findIndex((s) => s.key === skill.key);
@@ -517,9 +521,11 @@ function renderDetail(pattern) {
   els.prev.disabled = index <= 0;
   els.next.disabled = index < 0 || index >= visible.length - 1;
 
-  if (lastRenderedSkill === skill.key && els.markdown.dataset.query === state.q) return;
-  const fresh = lastRenderedSkill !== skill.key;
+  if (renderedSkill === skill && els.markdown.dataset.query === state.q) return;
+  // A rescan keeps the place; another skill, or the same key in another repository, starts at the top.
+  const fresh = lastRenderedSkill !== skill.key || renderedSkill?.repository !== skill.repository;
   lastRenderedSkill = skill.key;
+  renderedSkill = skill;
 
   els.detailName.innerHTML = highlight(skill.name, pattern);
   els.detailDescription.innerHTML = skill.description ? highlight(skill.description, pattern) : '<em class="muted">No description</em>';

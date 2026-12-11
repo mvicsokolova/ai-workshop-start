@@ -81,6 +81,9 @@ headings, links, linkedFrom, text, words.
 - **Sort**: best match, name, longest, quickest read, most files; cards or a compact list
 - **Reader**: the rendered SKILL.md, a table of contents, owners and topics (click to filter),
   related skills, copies and files; open on GitHub, copy link or path, share; previous / next
+  - After a rescan or a scan, the open skill comes *from the new catalog*: body, table of contents,
+    files and links at the new commit, also for the same key in another repository; a skill the new
+    catalog lacks closes the reader
 - The whole state is in the URL: shareable, Back works
 - **Repository field**: another GitHub repository, see [Repository field](#repository-field)
 - A repository with *no skills* says so ("No skills in this repository"), not "Try fewer words"
