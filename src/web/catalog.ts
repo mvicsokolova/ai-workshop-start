@@ -224,9 +224,10 @@ export function resolveLink(href: string, base: LinkBase, raw = false): string |
 function repositoryPath(href: string, directory: string): { path: string; rest: string } {
   const [, path = '', rest = ''] = /^([^?#]*)(.*)$/.exec(href) ?? [];
   const segments = path.startsWith('/') ? [] : directory.split('/').filter(Boolean);
-  for (const segment of path.split('/')) {
+  // Decoded first, so `%2e%2e` is `..` and `%2f` a separator: neither can climb above the root.
+  for (const segment of path.split('/').flatMap((s) => decodeSafely(s).split('/'))) {
     if (segment === '..') segments.pop();
-    else if (segment && segment !== '.') segments.push(decodeSafely(segment));
+    else if (segment && segment !== '.') segments.push(segment);
   }
   return { path: segments.join('/'), rest };
 }
