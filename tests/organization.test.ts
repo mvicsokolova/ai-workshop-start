@@ -231,6 +231,19 @@ test('rate limit, while listing or while scanning a repository → the rate-limi
   }
 });
 
+test('rate limit on raw files of some repositories → the rate-limit message, exit code 1, no partial result', async () => {
+  const recording: Recording = { ...ACME };
+  for (const url of Object.keys(recording)) {
+    if (/^https:\/\/raw\.githubusercontent\.com\/Acme\/(tools|kotlin)\//.test(url)) recording[url] = { status: 429, body: '429: Too Many Requests' };
+  }
+  for (const [token, message] of [
+    [undefined, 'GitHub rate limit reached; set GITHUB_TOKEN'],
+    ['test', 'GitHub rate limit reached; try again in a minute'],
+  ] as const) {
+    assert.deepEqual(await atlasWith(recording, ['scan', 'Acme'], token), { code: 1, stdout: '', stderr: message });
+  }
+});
+
 test(`at most ${CONCURRENCY} repositories are scanned at once`, async () => {
   const names = Array.from({ length: 20 }, (_, index) => ({ name: `r${index}` }));
   let recording: Recording = ownerRecording('Many', 'Organization', names);

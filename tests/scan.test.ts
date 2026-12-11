@@ -100,6 +100,26 @@ test('rate limit → a message that asks for GITHUB_TOKEN', async () => {
   });
 });
 
+test('rate limit on a raw file (429, or 403 that says so) → the rate-limit message, exit code 1', async () => {
+  const { atlasWith, EXAMPLE } = await import('./helpers.ts');
+  const skillUrl = Object.keys(EXAMPLE).find((url) => url.startsWith('https://raw.githubusercontent.com/') && url.endsWith('/SKILL.md'))!;
+  for (const answer of [
+    { status: 429, body: '429: Too Many Requests' },
+    { status: 403, body: 'API rate limit exceeded' },
+  ]) {
+    for (const [token, message] of [
+      [undefined, 'GitHub rate limit reached; set GITHUB_TOKEN'],
+      ['test', 'GitHub rate limit reached; try again in a minute'],
+    ] as const) {
+      const result = await atlasWith({ ...EXAMPLE, [skillUrl]: answer }, ['scan', 'https://github.com/JetBrains/example'], token);
+      assert.deepEqual(result, { code: 1, stdout: '', stderr: message }, `${answer.status}, token: ${token}`);
+    }
+  }
+  // A 403 without "rate limit" stays a plain failure.
+  const forbidden = await atlasWith({ ...EXAMPLE, [skillUrl]: { status: 403, body: 'Forbidden' } }, ['scan', 'https://github.com/JetBrains/example']);
+  assert.deepEqual(forbidden, { code: 1, stdout: '', stderr: `GitHub answered 403 for ${skillUrl}` });
+});
+
 test("each skill keeps its body and the other files in its directory", async () => {
   const { scan } = await import('../src/core/scan.ts');
   const { openDirectory } = await import('../src/local.ts');

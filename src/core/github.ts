@@ -180,6 +180,10 @@ function client({ fetch, token }: GitHubOptions) {
     }
   }
 
+  function rateLimited(): RateLimitError {
+    return new RateLimitError(`GitHub rate limit reached; ${token ? 'try again in a minute' : 'set GITHUB_TOKEN'}`);
+  }
+
   async function request(url: string, notFound: string): Promise<unknown> {
     const response = await get(url, { headers });
     if (response.ok) return response.json();
@@ -188,7 +192,7 @@ function client({ fetch, token }: GitHubOptions) {
     const text = typeof message === 'string' ? message : '';
     if (response.status === 404) throw new AtlasError(notFound);
     if ((response.status === 403 || response.status === 429) && /rate limit/i.test(text)) {
-      throw new RateLimitError(`GitHub rate limit reached; ${token ? 'try again in a minute' : 'set GITHUB_TOKEN'}`);
+      throw rateLimited();
     }
     if (response.status === 401) throw new AtlasError('GitHub rejected the token in GITHUB_TOKEN');
     throw new AtlasError(`GitHub answered ${response.status} for ${url}${text && `: ${text}`}`);
@@ -204,6 +208,8 @@ function client({ fetch, token }: GitHubOptions) {
     async raw(url: string): Promise<Uint8Array | undefined> {
       const response = await get(url);
       if (response.status === 404) return undefined;
+      if (response.status === 429) throw rateLimited();
+      if (response.status === 403 && /rate limit/i.test(await response.text().catch(() => ''))) throw rateLimited();
       if (!response.ok) throw new AtlasError(`GitHub answered ${response.status} for ${url}`);
       return new Uint8Array(await response.arrayBuffer());
     },

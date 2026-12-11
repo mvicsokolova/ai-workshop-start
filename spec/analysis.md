@@ -36,7 +36,8 @@ Skill: id = `owner/repo:path`, name, description, commit, body, files
 - No repository can be read → a clear message, exit code 1
 - Repositories without skills: left out of the output and the counts, silently
 - Rate limit, at any point → *stop*: the rate-limit message (`set GITHUB_TOKEN` without a token),
-  exit code 1
+  exit code 1. The API and raw files (`SKILL.md`, `OWNERSHIP`) alike: a 429, or a 403 that says
+  "rate limit"
 - Target, checked by hand: *under 60 s* for JetBrains with `GITHUB_TOKEN`
 
 ## What is a project skill?
