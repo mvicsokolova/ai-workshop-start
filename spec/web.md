@@ -64,7 +64,8 @@ headings, links, linkedFrom, text, words.
 - **html**: the body as Markdown; *raw HTML is shown as text*, `javascript:` and other
   non-web links become plain text
 - Relative links and images: files *in the repository at the scanned commit*, from the skill's
-  directory, or from the root with `/`; they never climb above the root
+  directory, or from the root with `/`; they never climb above the root, also not with
+  percent-encoded `%2e%2e` (`..`), `%2e` (`.`) or `%2f` (`/`)
 - A link to another skill's SKILL.md, copy or directory *in the same repository* → *opens that
   skill in the page*; it is in `links`, and the other skill's `linkedFrom`, by key
 - Headings get unique ids, for the table of contents
