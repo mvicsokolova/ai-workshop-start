@@ -7,7 +7,10 @@ export type Fetch = (url: string, init?: { headers?: Record<string, string> }) =
 
 export type GitHubOptions = {
   fetch: Fetch;
-  /** With a token, skills are found through code search; without it, through the tree. */
+  /**
+   * With a token, skills are found through code search; without it, through the tree. A fork, or a
+   * search that finds nothing, goes through the tree too: code search leaves out most forks.
+   */
   token?: string;
   /** Every file through the tree, also with a token: code search finds only the SKILL.md files. */
   everyFile?: boolean;
@@ -34,13 +37,13 @@ export async function openGitHub(input: string, options: GitHubOptions): Promise
   return openRepository(github, info, options);
 }
 
-type RepositoryInfo = { full_name: string; default_branch: string };
+type RepositoryInfo = { full_name: string; default_branch: string; fork?: boolean };
 
 async function openRepository(github: Client, info: RepositoryInfo, options: GitHubOptions): Promise<Source> {
   const id = info.full_name;
   const { sha } = await github.json<{ sha: string }>(`${API}/repos/${id}/commits/${encodePath(info.default_branch)}`);
   const warnings: string[] = [];
-  const paths = options.token && !options.everyFile ? await searchPaths(github, id) : await treePaths(github, id, sha);
+  const paths = await skillPaths(github, info, sha, options);
   const [organization, repo] = id.split('/');
   return {
     repository: { id, organization, name: repo, url: `https://github.com/${id}`, commit: sha },
@@ -115,6 +118,19 @@ async function repositoryList(github: Client, owner: { login: string; type: stri
     if (error instanceof RateLimitError) throw error;
     return users;
   }
+}
+
+/**
+ * Code search with a token, else the tree. Code search does not index most forks, nor repositories
+ * just pushed: a fork, or a search that finds nothing, is checked through the tree.
+ */
+async function skillPaths(github: Client, info: RepositoryInfo, sha: string, options: GitHubOptions): Promise<string[]> {
+  const id = info.full_name;
+  if (options.token && !options.everyFile && !info.fork) {
+    const found = await searchPaths(github, id);
+    if (found.length > 0) return found;
+  }
+  return treePaths(github, id, sha);
 }
 
 /** Code search looks at the whole default branch, 100 results a page. */
