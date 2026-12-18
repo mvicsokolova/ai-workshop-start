@@ -31,20 +31,17 @@ const ASSETS: Record<string, { file: string; type: string }> = {
 /** Scans first, so a repository that cannot be read fails before the server starts. */
 export async function startServer(options: ServeOptions): Promise<RunningServer> {
   let catalog = await buildCatalog(await options.open(options.input));
-  /** What /api/rescan scans: the last one scanned successfully, an organization too. */
-  let current = options.input;
   /** One scan at a time: a second request while one runs is a 409. */
   let scanning = false;
   /** The origins of this server's own page, known once it listens; any other Origin may not POST. */
   const ownOrigins = new Set<string>();
 
-  /** Scans the input; on success its catalog and the input become the current ones. */
+  /** Scans the input; on success its catalog becomes the current one. */
   async function scan(input: string): Promise<Catalog> {
     scanning = true;
     try {
       const next = await buildCatalog(await options.open(input));
       catalog = next;
-      current = input;
       return next;
     } finally {
       scanning = false;
@@ -71,7 +68,8 @@ export async function startServer(options: ServeOptions): Promise<RunningServer>
         return json(response, 403, { error: `Only this page can scan; not ${origin}` });
       }
     }
-    if (pathname === '/api/rescan' && request.method === 'POST') return answerScan(response, current);
+    // The command-line input, whatever was scanned since: the page rescans a GitHub repository by api/scan.
+    if (pathname === '/api/rescan' && request.method === 'POST') return answerScan(response, options.input);
     if (pathname === '/api/scan' && request.method === 'POST') {
       // Another site can send a "simple" text/plain POST without asking first; application/json it cannot.
       if (!isJson(request.headers['content-type'])) {

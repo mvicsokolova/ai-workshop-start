@@ -340,6 +340,27 @@ test('server with an organization: rescan scans the organization again; api/scan
   assert.equal(server.catalog().kind, 'organization');
 });
 
+test('server with an organization: rescan scans the organization, even after api/scan scanned a repository', async (t) => {
+  const { server, opened, catalog } = await serveAcme(t);
+  const post = async (path: string, body?: unknown) => {
+    const response = await globalThis.fetch(`${server.url}api/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return { status: response.status, body: (await response.json()) as Catalog & { error?: string } };
+  };
+  const scanned = await post('scan', { url: 'JetBrains/example' });
+  assert.equal(scanned.status, 200);
+  assert.equal(scanned.body.repository.id, 'JetBrains/example');
+  const rescanned = await post('rescan');
+  assert.equal(rescanned.status, 200);
+  assert.equal(rescanned.body.kind, 'organization');
+  assert.deepEqual(rescanned.body.skills.map((s) => s.key), catalog.skills.map((s) => s.key));
+  assert.equal(server.catalog().kind, 'organization');
+  assert.deepEqual(opened, ['https://github.com/Acme', 'https://github.com/JetBrains/example', 'https://github.com/Acme']);
+});
+
 test('the page: a Repository filter group, hidden unless the catalog has more than one repository, in the URL', async (t) => {
   const { server } = await serveAcme(t);
   const html = await (await globalThis.fetch(server.url)).text();

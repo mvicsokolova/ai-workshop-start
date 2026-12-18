@@ -346,7 +346,7 @@ test('scan: only the page itself may scan; another site gets 403 or 415, nothing
   assert.equal((await send('scan', { ...json, Origin: `http://localhost:${port}` }, JSON.stringify({ url: 'JetBrains/example' }))).status, 200);
   assert.equal((await send('rescan', { Origin: `http://127.0.0.1:${port}` })).status, 200);
   assert.equal((await send('scan', { 'Content-Type': 'APPLICATION/JSON' }, repo)).status, 200);
-  assert.deepEqual(opened, [FIXTURE, 'https://github.com/JetBrains/empty', 'https://github.com/JetBrains/example', 'https://github.com/JetBrains/example', 'https://github.com/JetBrains/empty']);
+  assert.deepEqual(opened, [FIXTURE, 'https://github.com/JetBrains/empty', 'https://github.com/JetBrains/example', FIXTURE, 'https://github.com/JetBrains/empty']);
 });
 
 test('scan: an unknown or unreachable repository → 502, the previous catalog stays', async (t) => {
@@ -370,23 +370,25 @@ test('scan: a repository without skills is a valid, empty catalog', async (t) =>
   assert.equal((await current()).repository.id, 'JetBrains/empty');
 });
 
-test('rescan: scans the current repository, the last one scanned successfully', async (t) => {
-  const { opened, post } = await serveScanning(t);
+test('rescan: scans the directory from the command line, even after api/scan scanned a GitHub repository', async (t) => {
+  const { opened, post, current } = await serveScanning(t);
   assert.equal((await post('scan', { url: 'JetBrains/example' })).status, 200);
   const rescanned = await post('rescan');
   assert.equal(rescanned.status, 200);
-  assert.equal(rescanned.body.repository.id, 'JetBrains/example');
-  assert.equal(opened.at(-1), 'https://github.com/JetBrains/example');
+  assert.equal(rescanned.body.repository.id, 'fixture');
+  assert.equal(rescanned.body.skills.length, 6);
+  assert.equal((await current()).repository.id, 'fixture');
 
   assert.equal((await post('scan', { url: 'JetBrains/missing' })).status, 502);
   const again = await post('rescan');
   assert.equal(again.status, 200);
-  assert.equal(again.body.repository.id, 'JetBrains/example');
-  assert.deepEqual(opened.slice(1), [
+  assert.equal(again.body.repository.id, 'fixture');
+  assert.deepEqual(opened, [
+    FIXTURE,
     'https://github.com/JetBrains/example',
-    'https://github.com/JetBrains/example',
+    FIXTURE,
     'https://github.com/JetBrains/missing',
-    'https://github.com/JetBrains/example',
+    FIXTURE,
   ]);
 });
 
@@ -396,8 +398,9 @@ test('scan: one scan at a time; a second scan or rescan while one runs → 409, 
   let started!: () => void;
   const nextStart = () => new Promise<void>((resolve) => (started = resolve));
   let running = nextStart();
+  let gated = false;
   const { post, current } = await serveScanning(t, (input) => {
-    if (!input.endsWith('/JetBrains/example')) return Promise.resolve();
+    if (!gated && !input.endsWith('/JetBrains/example')) return Promise.resolve();
     started();
     return new Promise<void>((resolve) => (release = resolve));
   });
@@ -414,6 +417,7 @@ test('scan: one scan at a time; a second scan or rescan while one runs → 409, 
   assert.equal(done.status, 200);
   assert.equal((await current()).repository.id, 'JetBrains/example');
   // Free again: a rescan runs, and while it runs a scan is refused.
+  gated = true;
   running = nextStart();
   const rescan = post('rescan');
   await running;
@@ -421,6 +425,7 @@ test('scan: one scan at a time; a second scan or rescan while one runs → 409, 
   release();
   assert.equal(refused.status, 409);
   assert.equal((await rescan).status, 200);
+  gated = false;
   assert.equal((await post('scan', { url: 'JetBrains/empty' })).status, 200);
 });
 
