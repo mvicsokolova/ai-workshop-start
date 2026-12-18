@@ -39,9 +39,9 @@ https://mvicsokolova.github.io/ai-workshop-start/
     `{ error }`; nothing is scanned, the catalog stays. The body is read as UTF-8
   - An unknown or unreachable repository → *502* `{ error }`; the old catalog stays
   - A repository with *0 skills* is a valid, empty catalog: `skills: []`, empty facets
-- `POST /api/rescan`: scans the *current* repository again (the last one scanned successfully: the
-  one from the command line until a scan succeeds; an organization from the command line too), answers the new catalog; a failure → *502*
-  `{ error }`, the old catalog stays
+- `POST /api/rescan`: scans *the input from the command line* again (a directory, a GitHub
+  repository or an organization), whatever `POST /api/scan` scanned since; answers the new catalog,
+  which becomes the *current* one; a failure → *502* `{ error }`, the old catalog stays
 - *Only the page itself* may scan: a `POST` with an `Origin` other than the server's own
   (`http://127.0.0.1:<port>` or `http://localhost:<port>`) → *403* `{ error }`; a request without
   `Origin` (not from a browser) is allowed. `POST /api/scan` without `Content-Type: application/json`
@@ -119,5 +119,5 @@ On the server only: *hidden* in the static export.
   - A URL without `repo` keeps the repository shown; a GitHub one is added to the URL
 - The rescan button rescans *the repository shown*, by `POST /api/scan` for a GitHub one (the
   server's current one may be another, scanned in another tab), by `POST /api/rescan` for the local
-  directory or the organization from the command line; then the URL names the repository shown. A success clears the
+  directory or the organization from the command line (even after another tab scanned a GitHub one); then the URL names the repository shown. A success clears the
   error of an earlier failed scan

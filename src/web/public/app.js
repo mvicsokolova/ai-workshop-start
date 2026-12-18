@@ -867,7 +867,7 @@ els.detail.addEventListener('click', (event) => {
 
 // Rescans the repository on this page. The server's current one may be another: another tab may have
 // scanned it. So a GitHub repository is scanned by name; a local directory and an organization, which
-// api/scan does not take, use api/rescan.
+// api/scan does not take, use api/rescan, which always scans the command-line input.
 els.rescan.addEventListener('click', async () => {
   if (scanning) return;
   scanning = true;
