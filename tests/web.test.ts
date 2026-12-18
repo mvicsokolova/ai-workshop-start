@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -59,8 +59,8 @@ test('serve: each skill has its link, directory, copies and files with links, he
   assert.deepEqual(commits.copies, [{ path: '.github/skills/commits/SKILL.md', link: `${ROOT}/.github/skills/commits/SKILL.md` }]);
   assert.deepEqual(commits.headings, [{ depth: 1, text: 'Commits', id: 'h-commits' }]);
   assert.match(commits.html, /<h1 id="h-commits">Commits<\/h1>/);
-  assert.equal(commits.text, 'Commits Start with the area, then say what changed: editor: keep the caret after undo .');
-  assert.equal(commits.words, 16);
+  assert.equal(commits.text, 'Commits Start with the area, then say what changed: editor: keep the caret after undo.');
+  assert.equal(commits.words, 15);
 
   const triage = skill('triage');
   assert.deepEqual(
@@ -68,6 +68,46 @@ test('serve: each skill has its link, directory, copies and files with links, he
     ['OWNERSHIP', 'references/labels.md'],
   );
   assert.equal(triage.files[1].link, `${ROOT}/agent/skills/triage/references/labels.md`);
+});
+
+test('serve: the search text keeps body words as written; only Markdown markup is removed', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'skill-atlas-text-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, '.claude/skills/tokens'), { recursive: true });
+  writeFileSync(
+    join(root, '.claude/skills/tokens/SKILL.md'),
+    [
+      '---',
+      'name: tokens',
+      'description: How to authenticate.',
+      '---',
+      '# Tokens',
+      '',
+      'Export GITHUB_TOKEN before you run the scan, then edit ~/.claude/settings.json.',
+      'Check every *.kt file. Use `snake_case_name` for keys, and C# for the plugin.',
+      '',
+      '> A **bold**, _emphasized_ and ~~struck~~ quote with a [link](docs.md) and ![a picture](p.png).',
+      '',
+      '| Key | Value |',
+      '|-----|-------|',
+      '| a_b | x < y & z |',
+      '',
+    ].join('\n'),
+  );
+  const server = await startServer({ input: root, open: openDirectory, port: 0 });
+  t.after(() => server.close());
+  const catalog = (await (await fetch(`${server.url}api/catalog`)).json()) as Catalog;
+  const { text } = catalog.skills[0];
+  assert.equal(
+    text,
+    'Tokens Export GITHUB_TOKEN before you run the scan, then edit ~/.claude/settings.json. ' +
+      'Check every *.kt file. Use snake_case_name for keys, and C# for the plugin. ' +
+      'A bold, emphasized and struck quote with a link and a picture . Key Value a_b x < y & z',
+  );
+  // The page looks each lower-case search word up in the text, as written.
+  for (const word of ['GITHUB_TOKEN', 'snake_case_name', '~/.claude', '*.kt', 'C#', 'a_b', 'x < y & z']) {
+    assert.ok(text.toLowerCase().includes(word.toLowerCase()), word);
+  }
 });
 
 test('serve: raw HTML is shown as text and a javascript: link as plain text', async (t) => {

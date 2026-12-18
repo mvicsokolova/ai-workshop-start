@@ -31,7 +31,7 @@ export type CatalogSkill = {
   links: string[];
   /** The skills whose bodies link to it, by key. */
   linkedFrom: string[];
-  /** The body without Markdown punctuation, for the full-text search. */
+  /** The body's words as written, without Markdown markup, for the full-text search. */
   text: string;
   words: number;
 };
@@ -139,7 +139,7 @@ async function catalogSkill(
   const link = (path: string) => skillLink(repository, { ...skill, path });
   const ownership = skill.files.includes('OWNERSHIP') ? await source.read(`${directory}/OWNERSHIP`) : undefined;
   const { html, headings, links } = renderMarkdown(skill.body, { ...fileBase(repository, skill, directory), skillAt });
-  const text = plainText(skill.body);
+  const text = plainText(html);
   return {
     id: skill.id,
     key,
@@ -296,12 +296,26 @@ export function renderMarkdown(body: string, base: LinkBase): { html: string; he
   return { html, headings, links: [...links].sort() };
 }
 
-function plainText(markdown: string): string {
-  return markdown
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/[`*_>#|~]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+/**
+ * The rendered body's text: Markdown removes only its own markup, so `GITHUB_TOKEN`, `*.kt`,
+ * `~/.claude` or `C#` stay as written. Inline elements join their neighbours, the rest are spaces.
+ */
+function plainText(html: string): string {
+  const text = html
+    .replace(/<img\b[^>]*?\balt="([^"]*)"[^>]*>/gi, ' $1 ')
+    .replace(/<\/?(?:a|strong|em|code|del|span)\b[^>]*>/gi, '')
+    .replace(/<[^>]*>/g, ' ');
+  return decodeEntities(text).replace(/\s+/g, ' ').trim();
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
+    if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? entity;
+    const code = name[1] === 'x' || name[1] === 'X' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
+  });
 }
 
 export function escapeHtml(text: string): string {
