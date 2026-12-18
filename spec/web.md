@@ -71,8 +71,9 @@ headings, links, linkedFrom, text, words.
 
 ## Page
 - **Search** as you type: name, description, owners, topics and the whole body; every word must
-  match; best match first: name, then description, then tags, then body; matches are marked,
-  a match only in the body shows a *snippet*
+  match; a body word is found as written (`GITHUB_TOKEN`, `snake_case`, `~/.claude`, `*.kt`, `C#`):
+  only Markdown markup is removed from the body's text; best match first: name, then description,
+  then tags, then body; matches are marked, a match only in the body shows a *snippet*
 - **Filters**: topic, owning team, **repository** (only when the catalog has *more than one*),
   contents (supporting files, scripts, references, shared with other agents, has an owner); OR
   within a group, AND across groups; each option counts what choosing it would show
