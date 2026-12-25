@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import { openOrganization, parseGitHubOrganization, parseGitHubUrl, type Fetch } from '../src/core/github.ts';
 import { replay, type Recording } from '../src/core/replay.ts';
 import { CONCURRENCY, scan, scanOrganization } from '../src/core/scan.ts';
-import { openInput } from '../src/local.ts';
+import { openDirectory, openInput } from '../src/local.ts';
 import type { Catalog } from '../src/web/catalog.ts';
 import { startServer } from '../src/web/server.ts';
 import {
@@ -426,4 +426,19 @@ test('serve or export an unknown organization, or one with no readable repositor
     assert.equal(exported.stderr, `${message}\n`);
     assert.equal(existsSync(out), false);
   }
+});
+
+test('an unresolved YAML alias in one repository is a warning, not the end of the organization scan', async () => {
+  const sources: Record<string, string> = { 'Acme/good': FIXTURE, 'Acme/alias': join(FIXTURE, 'docs/alias') };
+  const { results, warnings } = await scanOrganization(
+    { id: 'Acme', url: 'https://github.com/Acme', repositories: Object.keys(sources), open: (repository) => openDirectory(sources[repository]) },
+    scan,
+  );
+  assert.deepEqual(results.map((result) => result.skills.length), [6, 2]);
+  assert.ok(
+    warnings.includes(
+      'alias: .claude/skills/bad/SKILL.md: malformed front matter: Unresolved alias (the anchor must be set before the alias): note; using the directory name',
+    ),
+    warnings.join('\n'),
+  );
 });

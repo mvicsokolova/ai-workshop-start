@@ -17,6 +17,7 @@ A small repository for the tests.
 | `.claude/skills/SKILL.md` | not a skill: directly in a root |
 | `SKILL.md` | not a skill: at the repository root |
 | `docs/.claude/skills/nested-root` | not a skill: a root below the repository root |
+| `docs/alias` | a repository of its own: `good`, and `bad` with an unresolved YAML alias |
 | `.cursor/skills/other-agent` | not a skill: not one of the five roots |
 | `.claude/skills/lowercase/skill.md` | not a skill: not named exactly `SKILL.md` |
 | `.claude/skills-old/stale` | not a skill: a directory that only starts like a root |
