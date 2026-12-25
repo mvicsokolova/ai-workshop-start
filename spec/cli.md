@@ -12,6 +12,7 @@ build-tools-bump-gradle-api — Bumps the Gradle API…
   https://github.com/JetBrains/kotlin/blob/<commit>/…
 ```
 - Sorted by **name**; the description's *first sentence*
+  - Ends at the first `.`, `!` or `?` before a space, not after `e.g.`, `i.e.`, `vs.`, nor after `etc.` before a lowercase word
 - `also in <paths>` for copies; warnings go to *stderr*
 
 ### Organization

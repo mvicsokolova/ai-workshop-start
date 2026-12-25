@@ -111,7 +111,14 @@ function printSkill(repository: Repository, skill: Skill, name: string, { print 
 /** `1 skill`, `2 skills`. */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Up to the first `.`, `!` or `?` before a space; not after `e.g.`, `i.e.`, `vs.`, nor `etc.` before a lowercase word. */
 function firstSentence(text: string): string {
   const line = text.replace(/\s+/g, ' ').trim();
-  return /^.*?[.!?](?=\s|$)/.exec(line)?.[0] ?? line;
+  for (const end of line.matchAll(/[.!?](?=\s|$)/g)) {
+    const sentence = line.slice(0, end.index + 1);
+    if (/(?:^|[^\p{L}])(?:e\.g|i\.e|vs)\.$/iu.test(sentence)) continue;
+    if (/(?:^|[^\p{L}])etc\.$/iu.test(sentence) && /^ \p{Ll}/u.test(line.slice(end.index + 1))) continue;
+    return sentence;
+  }
+  return line;
 }
