@@ -144,3 +144,39 @@ test('skills/<name>/SKILL.md at the repository root is a skill, as in anthropics
     ].join('\n'),
   );
 });
+
+test('the first sentence does not end at e.g., i.e., vs. or at etc. before a lowercase word', async () => {
+  const commit = '7777777777777777777777777777777777777777';
+  const skill = (name: string, description: string) => `---\nname: ${name}\ndescription: ${description}\n---\n# ${name}\n`;
+  const scanned = await atlasWith(
+    {
+      'https://api.github.com/repos/acme/repo3': { status: 200, body: { full_name: 'acme/repo3', default_branch: 'main' } },
+      ...repositoryRecording('acme/repo3', commit, {
+        '.claude/skills/a/SKILL.md': skill('a', 'Formats Kotlin files, e.g. build scripts and sources. Use before committing.'),
+        '.claude/skills/b/SKILL.md': skill('b', 'Checks the release notes (i.e. CHANGELOG.md) for broken links. Use before a release.'),
+        '.claude/skills/c/SKILL.md': skill('c', 'Compares Gradle vs. Maven builds. Use when migrating.'),
+        '.claude/skills/d/SKILL.md': skill('d', 'Handles PDF, DOCX, etc. and plain text. Use for documents.'),
+        '.claude/skills/e/SKILL.md': skill('e', 'Handles PDF, DOCX, etc. Use for documents.'),
+      }),
+    },
+    ['scan', 'https://github.com/acme/repo3'],
+  );
+  assert.equal(scanned.code, 0, scanned.stderr);
+  const blob = (name: string) => `  https://github.com/acme/repo3/blob/${commit}/.claude/skills/${name}/SKILL.md`;
+  assert.equal(
+    scanned.stdout,
+    [
+      'acme/repo3 · 5 skills',
+      'a — Formats Kotlin files, e.g. build scripts and sources.',
+      blob('a'),
+      'b — Checks the release notes (i.e. CHANGELOG.md) for broken links.',
+      blob('b'),
+      'c — Compares Gradle vs. Maven builds.',
+      blob('c'),
+      'd — Handles PDF, DOCX, etc. and plain text.',
+      blob('d'),
+      'e — Handles PDF, DOCX, etc.',
+      blob('e'),
+    ].join('\n'),
+  );
+});
