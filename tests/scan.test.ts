@@ -26,6 +26,40 @@ test('malformed front matter → the directory name, no description and a warnin
   );
 });
 
+test('an unresolved YAML alias in front matter → a warning, the scan goes on, exit code 0', () => {
+  const directory = join(FIXTURE, 'docs/alias');
+  const root = pathToFileURL(directory).href;
+  const scanned = spawnSync(process.execPath, [CLI, 'scan', directory], { encoding: 'utf8' });
+  assert.equal(scanned.status, 0, scanned.stderr);
+  assert.equal(
+    scanned.stdout,
+    [
+      'alias · 2 skills',
+      'bad',
+      `  ${root}/.claude/skills/bad/SKILL.md`,
+      'good — A valid skill next to a broken one.',
+      `  ${root}/.claude/skills/good/SKILL.md`,
+      '',
+    ].join('\n'),
+  );
+  assert.equal(
+    scanned.stderr,
+    'warning: .claude/skills/bad/SKILL.md: malformed front matter: Unresolved alias (the anchor must be set before the alias): note; using the directory name\n',
+  );
+});
+
+test('more than 100 aliases in front matter → malformed front matter, a warning', () => {
+  const keys = 'abcdefghijklm'.split('');
+  const yaml = keys.map((key, index) => `${key}: &${key} [${Array(10).fill(index ? `*${keys[index - 1]}` : '1').join(', ')}]`);
+  const parsed = parseSkill(['---', 'name: many', ...yaml, '---', 'body'].join('\n'));
+  assert.equal(parsed.name, undefined);
+  assert.equal(parsed.body, 'body');
+  assert.equal(
+    parsed.warning,
+    'malformed front matter: Excessive alias count indicates a resource exhaustion attack; using the directory name',
+  );
+});
+
 test('scan prints the repository, then each skill with its first sentence and pinned link', () => {
   assert.equal(example.code, 0, example.stderr);
   assert.equal(
