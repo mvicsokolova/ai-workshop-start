@@ -18,7 +18,8 @@ Skill: id = `owner/repo:path`, name, description, commit, body, files
 - **GitHub API**, no clone; *under 5 s* for intellij-community
 - The name: front matter, else the directory
 - The link pins the *scanned commit*
-- Malformed front matter → a *warning*, the scan goes on
+- Malformed front matter → a *warning*, the scan goes on; an unresolved YAML alias
+  (`description: *note`) or too many aliases is malformed too
 - Unreachable repository → a clear message, exit code 1
 
 ## Organization
