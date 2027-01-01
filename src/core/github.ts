@@ -1,4 +1,4 @@
-import { AtlasError, RateLimitError } from './errors.ts';
+import { AtlasError, EmptyRepositoryError, RateLimitError } from './errors.ts';
 import { SKILL_ROOTS } from './find.ts';
 import type { Organization, Source } from './scan.ts';
 
@@ -65,12 +65,13 @@ export function parseGitHubOrganization(input: string): { login: string; bare: b
   return bare ? { login: bare[0], bare: true } : undefined;
 }
 
-type ListedRepository = RepositoryInfo & { archived: boolean; fork: boolean; size: number };
+type ListedRepository = RepositoryInfo & { archived: boolean; fork: boolean };
 
 /**
  * Lists an organization's or a user's repositories, all pages, through the GitHub API. Archived
- * repositories, forks and empty ones are left out. Each repository is then opened through the tree:
- * per-repository code search would run into the search rate limit.
+ * repositories and forks are left out; `size` is not a sign of an empty repository (GitHub rounds it
+ * down and updates it late), so a truly empty one is opened and has no files. Each repository is
+ * opened through the tree: per-repository code search would run into the search rate limit.
  */
 export async function openOrganization(input: string, options: GitHubOptions): Promise<Organization> {
   const name = parseGitHubOrganization(input);
@@ -87,14 +88,32 @@ export async function openOrganization(input: string, options: GitHubOptions): P
     listed.push(...repositories);
     if (repositories.length < 100) break;
   }
-  const kept = listed.filter((repository) => !repository.archived && !repository.fork && repository.size > 0);
+  const kept = listed.filter((repository) => !repository.archived && !repository.fork);
   const byName = new Map(kept.map((repository) => [repository.full_name, repository]));
   return {
     id: owner.login,
     url: `https://github.com/${owner.login}`,
     repositories: [...byName.keys()],
     // A client per repository: its answers are not kept once it is scanned.
-    open: (fullName) => openRepository(client(options), byName.get(fullName)!, { ...options, everyFile: true }),
+    open: async (fullName) => {
+      try {
+        return await openRepository(client(options), byName.get(fullName)!, { ...options, everyFile: true });
+      } catch (error) {
+        if (error instanceof EmptyRepositoryError) return emptySource(fullName);
+        throw error;
+      }
+    },
+  };
+}
+
+/** A repository without commits: no files, so no skills, and no commit to pin. */
+function emptySource(id: string): Source {
+  const [organization, name] = id.split('/');
+  return {
+    repository: { id, organization, name, url: `https://github.com/${id}`, commit: '' },
+    paths: [],
+    warnings: [],
+    read: async () => undefined,
   };
 }
 
@@ -189,6 +208,9 @@ function client({ fetch, token }: GitHubOptions) {
     if (response.status === 404) throw new AtlasError(notFound);
     if ((response.status === 403 || response.status === 429) && /rate limit/i.test(text)) {
       throw new RateLimitError(`GitHub rate limit reached; ${token ? 'try again in a minute' : 'set GITHUB_TOKEN'}`);
+    }
+    if (response.status === 409 && /repository is empty/i.test(text)) {
+      throw new EmptyRepositoryError(`GitHub answered 409 for ${url}: ${text}`);
     }
     if (response.status === 401) throw new AtlasError('GitHub rejected the token in GITHUB_TOKEN');
     throw new AtlasError(`GitHub answered ${response.status} for ${url}${text && `: ${text}`}`);

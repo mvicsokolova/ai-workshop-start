@@ -23,7 +23,9 @@ Skill: id = `owner/repo:path`, name, description, commit, body, files
 
 ## Organization
 - Its repositories through the GitHub API, *all pages*; public ones, and the private ones
-  `GITHUB_TOKEN` can see. **Skipped:** archived, forks, empty (size 0)
+  `GITHUB_TOKEN` can see. **Skipped:** archived, forks.
+  Not by `size`: GitHub rounds it down and updates it late, so `size: 0` is kept; a truly empty
+  repository (GitHub: 409 “Git Repository is empty.”) has no skills
 - A user account: its public repositories; the token's own user (`GET /user`) also its private
   ones. A token that cannot tell its user → the public ones
 - Each repository: the rules below, through the tree (not code search: its rate limit is too low);
