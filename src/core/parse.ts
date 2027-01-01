@@ -13,14 +13,15 @@ export type ParsedSkill = {
 };
 
 /**
- * Reads the YAML front matter between the leading `---` lines and the body
- * after it. Malformed front matter is not fatal: the skill keeps its directory
+ * Reads the YAML front matter between the leading `---` and the next
+ * unindented `---`, and the body after it. Malformed front matter is not fatal: the skill keeps its directory
  * name and gets a warning.
  */
 export function parseSkill(text: string): ParsedSkill {
   const lines = text.split(/\r?\n/);
   if (lines[0].trim() !== '---') return fallback('no front matter', text);
-  const end = lines.findIndex((line, index) => index > 0 && line.trim() === '---');
+  // Only an unindented `---` closes it: an indented one belongs to a block scalar.
+  const end = lines.findIndex((line, index) => index > 0 && /^---[ \t]*$/.test(line));
   if (end < 0) return fallback('front matter without a closing ---', text);
   const body = lines.slice(end + 1).join('\n');
   // The leading newline keeps YAML's line numbers equal to the file's.

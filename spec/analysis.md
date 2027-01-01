@@ -18,6 +18,8 @@ Skill: id = `owner/repo:path`, name, description, commit, body, files
 - **GitHub API**, no clone; *under 5 s* for intellij-community
 - The name: front matter, else the directory
 - The link pins the *scanned commit*
+- Front matter: from the first line `---` to the next *unindented* `---`; an indented `---`
+  belongs to a block scalar
 - Malformed front matter → a *warning*, the scan goes on
 - Unreachable repository → a clear message, exit code 1
 
