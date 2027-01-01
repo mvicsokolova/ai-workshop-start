@@ -38,7 +38,7 @@ https://mvicsokolova.github.io/ai-workshop-start/
   - A local path, an organization, any other string, no `url`, a body that is not JSON or over *4 KB* → *400*
     `{ error }`; nothing is scanned, the catalog stays. The body is read as UTF-8
   - An unknown or unreachable repository → *502* `{ error }`; the old catalog stays
-  - A repository with *0 skills* is a valid, empty catalog: `skills: []`, empty facets
+  - A repository with *0 skills*, an empty one (no commits) too, is a valid, empty catalog: `skills: []`, empty facets
 - `POST /api/rescan`: scans the *current* repository again (the last one scanned successfully: the
   one from the command line until a scan succeeds; an organization from the command line too), answers the new catalog; a failure → *502*
   `{ error }`, the old catalog stays
