@@ -331,6 +331,19 @@ function hue(name) {
 const initials = (name) =>
   name.split(/[\s-]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
+/** The stats under the header, [value, label]: singular for one, words under 1000 as they are, none for 0. */
+function headerStats({ skills, repositories, teams, topics, files, words }) {
+  const count = (n, one, many) => [n, n === 1 ? one : many];
+  return [
+    count(skills, 'skill', 'skills'),
+    count(repositories, 'repository', 'repositories'),
+    count(teams, 'team', 'teams'),
+    count(topics, 'topic', 'topics'),
+    [files, 'supporting files'],
+    [words < 1000 ? words : `${Math.round(words / 1000)}k`, 'words of guidance'],
+  ].filter(([value]) => value !== 0);
+}
+
 function renderHeader() {
   const { repository } = catalog;
   els.repo.hidden = false;
@@ -352,16 +365,14 @@ function renderHeader() {
         scanned.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }),
       )}.</span>`;
   els.subtitle.innerHTML = `Search, filter and read the agent skills of <strong>${escape(repository.id)}</strong>.${when}`;
-  const stats = [
-    [skills.length, skills.length === 1 ? 'skill' : 'skills'],
-    [organization ? repositories : 0, repositories === 1 ? 'repository' : 'repositories'],
-    [catalog.owners.length, catalog.owners.length === 1 ? 'team' : 'teams'],
-    [catalog.topics.length, 'topics'],
-    [files, 'supporting files'],
-    [`${Math.round(words / 1000)}k`, 'words of guidance'],
-  ];
-  els.suggestions.innerHTML = stats
-    .filter(([value]) => value !== 0)
+  els.suggestions.innerHTML = headerStats({
+    skills: skills.length,
+    repositories: organization ? repositories : 0,
+    teams: catalog.owners.length,
+    topics: catalog.topics.length,
+    files,
+    words,
+  })
     .map(([value, label]) => `<div class="stat"><strong>${escape(value)}</strong><span>${escape(label)}</span></div>`)
     .join('');
   if (catalog.warnings.length) {

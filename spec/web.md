@@ -84,6 +84,9 @@ headings, links, linkedFrom, text, words.
 - The whole state is in the URL: shareable, Back works
 - **Repository field**: another GitHub repository, see [Repository field](#repository-field)
 - A repository with *no skills* says so ("No skills in this repository"), not "Try fewer words"
+- **Stats** under the header: skills, repositories (organization only), teams, topics, supporting
+  files, words of guidance; singular for one ("1 topic"); words under 1000 as they are ("774"),
+  then in thousands ("12k"); a stat that is 0 is left out
 - Keyboard: `/` or ⌘K search, ↑↓ or j k move, Enter opens, Esc closes, c copies the link,
   g opens GitHub, t switches light/dark, ? shows them all
 - Light and dark, the system's by default; works on a phone

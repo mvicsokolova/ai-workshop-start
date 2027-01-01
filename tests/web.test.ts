@@ -554,3 +554,37 @@ test('export: wrong arguments or an unreadable repository → a clear message, e
   const browser = createBrowserBackend({ fetch: replay({}) });
   assert.match(await browser.run('export github.com/JetBrains/example site'), /^export runs only in the command line/);
 });
+
+test('the page: header stats say "1 topic", show words under 1000 as they are, and leave out zeros', async (t) => {
+  const { server, post } = await serveScanning(t);
+  const app = await (await fetch(`${server.url}app.js`)).text();
+  const source = /^function headerStats\([\s\S]*?^\}$/m.exec(app);
+  assert.ok(source, 'headerStats in app.js');
+  const headerStats = new Function(`${source[0]}; return headerStats;`)() as (counts: Record<string, number>) => [number | string, string][];
+  const statsOf = (catalog: Catalog) =>
+    headerStats({
+      skills: catalog.skills.length,
+      repositories: 0,
+      teams: catalog.owners.length,
+      topics: catalog.topics.length,
+      files: catalog.skills.reduce((n, s) => n + s.files.filter((f) => f.path !== 'OWNERSHIP').length, 0),
+      words: catalog.skills.reduce((n, s) => n + s.words, 0),
+    })
+      .map(([value, label]) => `${value} ${label}`)
+      .join(' · ');
+
+  // One short skill under one topic.
+  const example = (await post('scan', { url: 'JetBrains/example' })).body;
+  assert.equal(example.topics.length, 1);
+  const words = example.skills[0].words;
+  assert.ok(words > 0 && words < 500);
+  assert.equal(statsOf(example), `1 skill · 1 team · 1 topic · ${words} words of guidance`);
+  // No skills, no words: no stats at all, next to "No skills in this repository".
+  assert.equal(statsOf((await post('scan', { url: 'JetBrains/empty' })).body), '');
+
+  const stats = (counts: Record<string, number>) => headerStats({ skills: 0, repositories: 0, teams: 0, topics: 0, files: 0, words: 0, ...counts });
+  assert.deepEqual(stats({ topics: 2, words: 999 }), [[2, 'topics'], [999, 'words of guidance']]);
+  assert.deepEqual(stats({ words: 1000 }), [['1k', 'words of guidance']]);
+  assert.deepEqual(stats({ words: 12_400 }), [['12k', 'words of guidance']]);
+  assert.deepEqual(stats({ skills: 2, repositories: 1, teams: 1 }), [[2, 'skills'], [1, 'repository'], [1, 'team']]);
+});
