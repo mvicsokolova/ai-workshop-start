@@ -3,7 +3,7 @@
 // where skills live are yours to add.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -109,6 +109,29 @@ test("each skill keeps its body and the other files in its directory", async () 
   assert.match(triage?.body ?? '', /^# Triage\n\nLabel the issue first;/);
   const commits = result.skills.find((skill) => skill.name === 'commits');
   assert.deepEqual(commits?.files, ['examples/SKILL.md']);
+});
+
+test('an indented --- in a block scalar does not close the front matter', async (t) => {
+  const repo = join(mkdtempSync(join(tmpdir(), 'skill-atlas-')), 'repo');
+  t.after(() => rmSync(join(repo, '..'), { recursive: true, force: true }));
+  mkdirSync(join(repo, '.claude/skills/release'), { recursive: true });
+  const file = join(repo, '.claude/skills/release/SKILL.md');
+  writeFileSync(
+    file,
+    '---\nname: release\ndescription: |\n  Prepares a release. Use before tagging.\n  ---\n  Checks the changelog first.\nallowed-tools: Bash\n---   \n# Release\n\nSteps.\n',
+  );
+  const scanned = await atlas(['scan', repo]);
+  assert.equal(scanned.code, 0);
+  assert.equal(scanned.stderr, '');
+  assert.equal(
+    scanned.stdout,
+    ['repo · 1 skill', 'release — Prepares a release.', `  ${pathToFileURL(file).href}`].join('\n'),
+  );
+  const parsed = parseSkill(readFileSync(file, 'utf8'));
+  assert.equal(parsed.warning, undefined);
+  assert.equal(parsed.description, 'Prepares a release. Use before tagging.\n---\nChecks the changelog first.');
+  assert.deepEqual(parsed.properties, { 'allowed-tools': 'Bash' });
+  assert.equal(parsed.body, '# Release\n\nSteps.');
 });
 
 test('skills/<name>/SKILL.md at the repository root is a skill, as in anthropics/skills', async () => {
