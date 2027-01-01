@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,7 +16,7 @@ import { replay } from '../src/core/replay.ts';
 import { openDirectory } from '../src/local.ts';
 import { parseOwners, renderMarkdown, type Catalog, type CatalogSkill } from '../src/web/catalog.ts';
 import { parseRepository, startServer } from '../src/web/server.ts';
-import { atlas, CLI, EMPTY, EXAMPLE, EXAMPLE_COMMIT, FIXTURE, MISSING } from './helpers.ts';
+import { atlas, BLANK, CLI, EMPTY, EXAMPLE, EXAMPLE_COMMIT, FIXTURE, MISSING } from './helpers.ts';
 
 const ROOT = pathToFileURL(FIXTURE).href;
 
@@ -215,7 +215,7 @@ test('serve: rescan answers the new catalog; a failed rescan is a 502 and keeps 
 
 /** A server for ./fixture that can scan JetBrains/example, JetBrains/empty and JetBrains/missing. */
 async function serveScanning(t: { after(fn: () => Promise<void>): void }, gate?: (input: string) => Promise<void>) {
-  const github = replay({ ...EXAMPLE, ...EMPTY, ...MISSING });
+  const github = replay({ ...EXAMPLE, ...EMPTY, ...BLANK, ...MISSING });
   const opened: string[] = [];
   const server = await startServer({
     input: FIXTURE,
@@ -368,6 +368,40 @@ test('scan: a repository without skills is a valid, empty catalog', async (t) =>
   assert.deepEqual(empty.body.topics, []);
   assert.deepEqual(empty.body.warnings, []);
   assert.equal((await current()).repository.id, 'JetBrains/empty');
+});
+
+test('scan: an empty repository (no commits) is a valid, empty catalog', async (t) => {
+  const { post, current } = await serveScanning(t);
+  const blank = await post('scan', { url: 'JetBrains/blank' });
+  assert.equal(blank.status, 200);
+  assert.equal(blank.body.repository.id, 'JetBrains/blank');
+  assert.deepEqual(blank.body.skills, []);
+  assert.deepEqual(blank.body.owners, []);
+  assert.deepEqual(blank.body.topics, []);
+  assert.deepEqual(blank.body.warnings, []);
+  assert.equal((await current()).repository.id, 'JetBrains/blank');
+});
+
+test('serve and export: an empty repository (no commits) on the command line → an empty catalog', async (t) => {
+  const { openInput } = await import('../src/local.ts');
+  const server = await startServer({ input: 'github.com/JetBrains/blank', open: (input) => openInput(input, { fetch: replay(BLANK) }), port: 0 });
+  t.after(() => server.close());
+  assert.equal(server.catalog().repository.id, 'JetBrains/blank');
+  assert.deepEqual(server.catalog().skills, []);
+
+  const out = mkdtempSync(join(tmpdir(), 'skill-atlas-site-'));
+  t.after(() => rmSync(out, { recursive: true, force: true }));
+  const recording = join(out, 'recording.json');
+  writeFileSync(recording, JSON.stringify(BLANK));
+  const preload = new URL('./fetch-replay.ts', import.meta.url).href;
+  const exported = spawnSync(process.execPath, ['--import', preload, CLI, 'export', 'https://github.com/JetBrains/blank', join(out, 'site')], {
+    encoding: 'utf8',
+    env: { ...process.env, SKILL_ATLAS_RECORDING: recording, GITHUB_TOKEN: '' },
+  });
+  assert.equal(exported.status, 0, exported.stderr);
+  assert.equal(exported.stdout, `JetBrains/blank · 0 skills → ${join(out, 'site')}\n  index.html, app.js, style.css, catalog.json, .nojekyll\n`);
+  assert.equal(exported.stderr, '');
+  assert.deepEqual((JSON.parse(readFileSync(join(out, 'site', 'catalog.json'), 'utf8')) as Catalog).skills, []);
 });
 
 test('rescan: scans the current repository, the last one scanned successfully', async (t) => {

@@ -54,6 +54,12 @@ export const EMPTY: Recording = {
   },
 };
 
+/** What GitHub answers for JetBrains/blank, an empty repository: no commits yet. */
+export const BLANK: Recording = {
+  'https://api.github.com/repos/JetBrains/blank': { status: 200, body: { full_name: 'JetBrains/blank', default_branch: 'main' } },
+  'https://api.github.com/repos/JetBrains/blank/commits/main': { status: 409, body: { message: 'Git Repository is empty.' } },
+};
+
 /** JetBrains/missing does not exist: GitHub answers 404. */
 export const MISSING: Recording = {
   'https://api.github.com/repos/JetBrains/missing': { status: 404, body: { message: 'Not Found' } },
