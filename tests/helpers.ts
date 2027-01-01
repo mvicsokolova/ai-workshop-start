@@ -122,7 +122,8 @@ export const LATE_COMMIT = '4444444444444444444444444444444444444444';
 /**
  * The organization Acme: 101 repositories over two pages. tools and kotlin both have a `commits`
  * skill; kotlin's other skill has malformed front matter; broken cannot be read; plain has no skills;
- * secret is private; old is archived; the forks and the empty one are left out; late is on page 2.
+ * secret is private; old is archived; the forks are left out; blank is truly empty (size 0, no
+ * commits), so it has no skills; late is on page 2.
  */
 export const ACME: Recording = {
   ...ownerRecording('Acme', 'Organization', [
@@ -147,6 +148,7 @@ export const ACME: Recording = {
     '.agents/skills/bump/SKILL.md': '---\nname: bump\ndescription: a: b: c\n---\n',
   }),
   'https://api.github.com/repos/Acme/broken/commits/main': { status: 500, body: { message: 'Server Error' } },
+  'https://api.github.com/repos/Acme/blank/commits/main': { status: 409, body: { message: 'Git Repository is empty.' } },
   ...repositoryRecording('Acme/plain', '5555555555555555555555555555555555555555', { 'README.md': '# plain\n' }),
   ...repositoryRecording('Acme/secret', SECRET_COMMIT, { 'agent/skills/vault/SKILL.md': skillFile('vault', 'Open the vault.') }),
   ...repositoryRecording('Acme/late', LATE_COMMIT, { '.claude/skills/zebra/SKILL.md': skillFile('zebra', 'Last by name.') }),

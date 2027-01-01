@@ -102,18 +102,47 @@ test('scan <org>: a header, then every skill as <repo>/<name>, by name then repo
   }
 });
 
-test('listing: all pages; archived repositories, forks and empty ones are skipped; private ones the API lists are kept', async () => {
+test('listing: all pages; archived repositories and forks are skipped; size 0 and private ones the API lists are kept', async () => {
   const requested: string[] = [];
   const fetch: Fetch = (url, init) => (requested.push(url), replay(ACME)(url, init));
   const organization = await openOrganization('https://github.com/Acme', { fetch });
   assert.equal(organization.id, 'Acme');
   assert.equal(organization.url, 'https://github.com/Acme');
-  assert.deepEqual(organization.repositories, ['Acme/tools', 'Acme/kotlin', 'Acme/broken', 'Acme/plain', 'Acme/secret', 'Acme/late']);
+  assert.deepEqual(organization.repositories, ['Acme/tools', 'Acme/kotlin', 'Acme/broken', 'Acme/plain', 'Acme/secret', 'Acme/blank', 'Acme/late']);
   assert.deepEqual(requested, [
     'https://api.github.com/users/Acme',
     'https://api.github.com/orgs/Acme/repos?per_page=100&page=1',
     'https://api.github.com/orgs/Acme/repos?per_page=100&page=2',
   ]);
+});
+
+test('size 0: a repository GitHub reports as size 0 is scanned; a truly empty one (409) has no skills, silently', async () => {
+  const small = {
+    ...ownerRecording('Small', 'User', [{ name: 'tiny', size: 0 }, { name: 'void', size: 0 }]),
+    ...repositoryRecording('Small/tiny', TOOLS_COMMIT, { '.agents/skills/merge/SKILL.md': '---\ndescription: Merge it.\n---\n' }),
+    'https://api.github.com/repos/Small/void/commits/main': { status: 409, body: { message: 'Git Repository is empty.' } },
+  };
+  const result = await atlasWith(small, ['scan', 'https://github.com/Small']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(
+    result.stdout,
+    [
+      'Small · 1 skill in 1 repository',
+      'tiny/merge — Merge it.',
+      `  https://github.com/Small/tiny/blob/${TOOLS_COMMIT}/.agents/skills/merge/SKILL.md`,
+    ].join('\n'),
+  );
+  assert.equal(result.stderr, '');
+
+  // Only truly empty repositories: readable, so 0 skills, not "no repository can be read".
+  const empty = {
+    ...ownerRecording('Void', 'Organization', [{ name: 'a', size: 0 }]),
+    'https://api.github.com/repos/Void/a/commits/main': { status: 409, body: { message: 'Git Repository is empty.' } },
+  };
+  const none = await atlasWith(empty, ['scan', 'Void']);
+  assert.equal(none.code, 0, none.stderr);
+  assert.equal(none.stdout, 'Void · 0 skills in 0 repositories');
+  assert.equal(none.stderr, '');
 });
 
 test('listing: a user account is listed the same way as an organization', async () => {
