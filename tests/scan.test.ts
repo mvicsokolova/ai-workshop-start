@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import { openGitHub } from '../src/core/github.ts';
 import { parseSkill } from '../src/core/parse.ts';
 import { replay } from '../src/core/replay.ts';
-import { atlas, atlasWith, CLI, EXAMPLE_COMMIT, FIXTURE, repositoryRecording } from './helpers.ts';
+import { atlas, atlasWith, BLANK, CLI, EXAMPLE_COMMIT, FIXTURE, repositoryRecording } from './helpers.ts';
 
 const fixture = await atlas(['scan', FIXTURE]);
 const example = await atlas(['scan', 'github.com/JetBrains/example']);
@@ -86,6 +86,13 @@ test('unreachable repository → a clear message, exit code 1', async () => {
   const offline = await atlas(['scan', 'https://github.com/JetBrains/not-answered']);
   assert.equal(offline.code, 1);
   assert.match(offline.stderr, /^Cannot reach GitHub: not recorded: https:\/\/api\.github\.com\/repos\/JetBrains\/not-answered$/);
+});
+
+test('an empty repository (no commits) → 0 skills, exit code 0, with or without a token', async () => {
+  for (const token of [undefined, 'test']) {
+    const blank = await atlasWith(BLANK, ['scan', 'https://github.com/JetBrains/blank'], token);
+    assert.deepEqual(blank, { code: 0, stdout: 'JetBrains/blank · 0 skills', stderr: '' }, token);
+  }
 });
 
 test('rate limit → a message that asks for GITHUB_TOKEN', async () => {

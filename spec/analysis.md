@@ -20,6 +20,7 @@ Skill: id = `owner/repo:path`, name, description, commit, body, files
 - The link pins the *scanned commit*
 - Malformed front matter → a *warning*, the scan goes on
 - Unreachable repository → a clear message, exit code 1
+- Empty repository (no commits; GitHub answers *409* for its branch) → *0 skills*, exit code 0; no commit
 
 ## Organization
 - Its repositories through the GitHub API, *all pages*; public ones, and the private ones

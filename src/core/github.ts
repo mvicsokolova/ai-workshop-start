@@ -38,17 +38,35 @@ type RepositoryInfo = { full_name: string; default_branch: string };
 
 async function openRepository(github: Client, info: RepositoryInfo, options: GitHubOptions): Promise<Source> {
   const id = info.full_name;
-  const { sha } = await github.json<{ sha: string }>(`${API}/repos/${id}/commits/${encodePath(info.default_branch)}`);
+  const [organization, repo] = id.split('/');
+  const url = `https://github.com/${id}`;
+  const sha = await headCommit(github, id, info.default_branch);
+  // No commits yet: no files, so no skills, and no commit to pin.
+  if (sha === undefined) {
+    return { repository: { id, organization, name: repo, url, commit: '' }, paths: [], warnings: [], read: async () => undefined };
+  }
   const warnings: string[] = [];
   const paths = options.token && !options.everyFile ? await searchPaths(github, id) : await treePaths(github, id, sha);
-  const [organization, repo] = id.split('/');
   return {
-    repository: { id, organization, name: repo, url: `https://github.com/${id}`, commit: sha },
+    repository: { id, organization, name: repo, url, commit: sha },
     paths,
     warnings,
     read: (path) => github.raw(`${RAW}/${id}/${sha}/${encodePath(path)}`),
   };
 }
+
+/** The branch's commit, or undefined for an empty repository: GitHub answers 409 for it. */
+async function headCommit(github: Client, id: string, branch: string): Promise<string | undefined> {
+  try {
+    return (await github.json<{ sha: string }>(`${API}/repos/${id}/commits/${encodePath(branch)}`)).sha;
+  } catch (error) {
+    if (error instanceof EmptyRepositoryError) return undefined;
+    throw error;
+  }
+}
+
+/** GitHub's 409 "Git Repository is empty.": the repository has no commits yet. */
+class EmptyRepositoryError extends AtlasError {}
 
 /** A GitHub login: letters, digits and inner hyphens. */
 const LOGIN = '[a-z\\d](?:[a-z\\d-]*[a-z\\d])?';
@@ -189,6 +207,9 @@ function client({ fetch, token }: GitHubOptions) {
     if (response.status === 404) throw new AtlasError(notFound);
     if ((response.status === 403 || response.status === 429) && /rate limit/i.test(text)) {
       throw new RateLimitError(`GitHub rate limit reached; ${token ? 'try again in a minute' : 'set GITHUB_TOKEN'}`);
+    }
+    if (response.status === 409 && /repository is empty/i.test(text)) {
+      throw new EmptyRepositoryError(`The repository is empty: ${url}`);
     }
     if (response.status === 401) throw new AtlasError('GitHub rejected the token in GITHUB_TOKEN');
     throw new AtlasError(`GitHub answered ${response.status} for ${url}${text && `: ${text}`}`);

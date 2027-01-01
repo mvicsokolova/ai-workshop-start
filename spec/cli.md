@@ -13,6 +13,7 @@ build-tools-bump-gradle-api — Bumps the Gradle API…
 ```
 - Sorted by **name**; the description's *first sentence*
 - `also in <paths>` for copies; warnings go to *stderr*
+- No skills, an empty repository too → `<owner/repo> · 0 skills`, exit code 0
 
 ### Organization
 ```
